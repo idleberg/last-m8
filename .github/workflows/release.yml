@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    strategy:
+      matrix:
+        arch: [arm64, x86_64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get version from tag
+        id: version
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Write Last.fm secrets
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_SHARED_SECRET: ${{ secrets.LASTFM_SHARED_SECRET }}
+        run: |
+          printf 'LASTFM_API_KEY = %s\nLASTFM_SHARED_SECRET = %s\n' \
+            "$LASTFM_API_KEY" "$LASTFM_SHARED_SECRET" > Config/Secrets.xcconfig
+
+      - name: Build Release (${{ matrix.arch }})
+        run: |
+          xcodebuild \
+            -scheme LastM8 \
+            -configuration Release \
+            -derivedDataPath build \
+            -arch ${{ matrix.arch }} \
+            ONLY_ACTIVE_ARCH=YES \
+            MARKETING_VERSION=${{ steps.version.outputs.version }} \
+            STRIP_INSTALLED_PRODUCT=YES \
+            STRIP_SWIFT_SYMBOLS=YES \
+            DEAD_CODE_STRIPPING=YES \
+            build
+
+      - name: Package app
+        run: |
+          ditto -c -k --keepParent "build/Build/Products/Release/Last M8.app" \
+            "Last-M8-v${{ steps.version.outputs.version }}-${{ matrix.arch }}.zip"
+
+      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          files: Last-M8-v${{ steps.version.outputs.version }}-${{ matrix.arch }}.zip
+          generate_release_notes: ${{ matrix.arch == 'arm64' }}

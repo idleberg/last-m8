@@ -1,0 +1,31 @@
+amends "package://github.com/jdx/hk/releases/download/v2.16.0/hk@2.16.0#/Config.pkl"
+
+local linters = new Mapping<String, Step> {
+  ["swift-format"] {
+    glob = List("**/*.swift")
+    check = "swift format lint --strict {{ files }}"
+    fix = "swift format --in-place {{ files }}"
+  }
+  ["swiftlint"] {
+    glob = List("**/*.swift")
+    // Runs after swift-format, so it sees the formatted files.
+    depends = List("swift-format")
+    check = "swiftlint lint --strict {{ files }}"
+    fix = "swiftlint lint --fix --strict {{ files }}"
+  }
+}
+
+hooks {
+  ["pre-commit"] {
+    fix = true
+    stash = "git"
+    steps = linters
+  }
+  ["check"] {
+    steps = linters
+  }
+  ["fix"] {
+    fix = true
+    steps = linters
+  }
+}

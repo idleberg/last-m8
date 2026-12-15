@@ -1,0 +1,34 @@
+[tools]
+hk = "latest"
+pkl = "latest"
+swiftlint = "latest"
+
+[env]
+HK_MISE = 1
+
+[hooks]
+postinstall = "hk install --mise"
+
+[tasks.build]
+description = "Build the app in Release configuration"
+run = "xcodebuild -scheme LastM8 -configuration Release -derivedDataPath build build"
+
+[tasks.test]
+description = "Run the unit tests"
+run = "xcodebuild -scheme LastM8 -configuration Debug -derivedDataPath build test"
+
+[tasks.lint]
+description = "Lint Swift sources with SwiftLint"
+run = "swiftlint lint --strict"
+
+[tasks.format]
+description = "Format Swift sources in place"
+run = "swift format --in-place --recursive LastM8 LastM8Tests"
+
+[tasks."format:check"]
+description = "Check formatting of Swift sources"
+run = "swift format lint --strict --recursive LastM8 LastM8Tests"
+
+[tasks.checks]
+description = "Run all checks"
+depends = ["lint", "format:check", "test"]
