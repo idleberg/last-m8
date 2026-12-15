@@ -101,3 +101,19 @@ struct TrackInfoResponse: Decodable, Sendable {
 
 	var isLoved: Bool { track.userloved == "1" }
 }
+
+/// An answer Last M8 only needs to have succeeded.
+struct IgnoredResponse: Decodable, Sendable {}
+
+struct TokenResponse: Decodable, Sendable {
+	let token: String
+}
+
+struct SessionResponse: Decodable, Sendable {
+	struct Session: Decodable, Sendable {
+		let name: String
+		let key: String
+	}
+
+	let session: Session
+}

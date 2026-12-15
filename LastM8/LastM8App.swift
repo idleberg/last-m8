@@ -51,7 +51,7 @@ private struct MenuContent: View {
 		if let track = model.currentTrack?.track {
 			Text([track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
 		} else {
-			Text("Nothing playing")
+			Text("It's oh so quiet")
 		}
 
 		// The status line; while not connected, Connect takes its place.

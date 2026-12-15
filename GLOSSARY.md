@@ -7,7 +7,7 @@ A macOS menu bar app that scrobbles what Apple Music and Spotify play to Last.fm
 ### Listening
 
 **Player**:
-A music app Last M8 listens to: Apple Music or Spotify. Each posts a notification when its track or play state changes.
+A music app Last M8 listens to: Apple Music or Spotify. Each posts a notification when its track or play state changes. Either can be turned off in Settings; Last M8 then ignores it as if it weren't running.
 _Avoid_: Source, app, client
 
 **Current track**:

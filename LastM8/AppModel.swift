@@ -25,6 +25,10 @@ final class AppModel: NSObject {
 	/// Pause: while true, neither now playing nor scrobbles go to Last.fm.
 	private(set) var isPaused = UserDefaults.standard.bool(forKey: "isPaused")
 
+	/// Players turned off in Settings: ignored as if they weren't running.
+	private(set) var offPlayers = Set(
+		(UserDefaults.standard.stringArray(forKey: "offPlayers") ?? []).compactMap(Player.init(rawValue:)))
+
 	private var queue = Queue()
 
 	/// The status line, and Last.fm's own message as its tooltip.
@@ -161,6 +165,21 @@ final class AppModel: NSObject {
 		flush()
 	}
 
+	/// Turns a player on or off; turning off the player of the current track clears it, as when that player quits.
+	func turn(_ player: Player, on: Bool) {
+		if on {
+			offPlayers.remove(player)
+		} else {
+			offPlayers.insert(player)
+		}
+
+		UserDefaults.standard.set(offPlayers.map(\.rawValue), forKey: "offPlayers")
+
+		if !on, currentTrack?.player == player {
+			hear(PlayerReport(player: player, state: .stopped, track: nil))
+		}
+	}
+
 	/// Puts a failure on the status line.
 	func report(_ error: Error, as status: String) {
 		self.status = status
@@ -176,6 +195,7 @@ final class AppModel: NSObject {
 	@objc private func playerChanged(_ notification: Notification) {
 		guard
 			let player = Player.allCases.first(where: { $0.notification == notification.name }),
+			!offPlayers.contains(player),
 			let playerReport = PlayerReport(player, userInfo: notification.userInfo)
 		else {
 			return
@@ -370,20 +390,4 @@ final class AppModel: NSObject {
 			}
 		}
 	}
-}
-
-/// An answer Last M8 only needs to have succeeded.
-private struct IgnoredResponse: Decodable, Sendable {}
-
-private struct TokenResponse: Decodable, Sendable {
-	let token: String
-}
-
-private struct SessionResponse: Decodable, Sendable {
-	struct Session: Decodable, Sendable {
-		let name: String
-		let key: String
-	}
-
-	let session: Session
 }

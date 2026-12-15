@@ -24,6 +24,11 @@ struct SettingsView: View {
 				}
 			}
 
+			Section("Players") {
+				Toggle("Apple Music", isOn: isOn(.appleMusic))
+				Toggle("Spotify", isOn: isOn(.spotify))
+			}
+
 			Toggle("Launch at login", isOn: $launchAtLogin)
 				.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
 
@@ -40,6 +45,10 @@ struct SettingsView: View {
 		.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
 			launchAtLogin = SMAppService.mainApp.status == .enabled
 		}
+	}
+
+	private func isOn(_ player: Player) -> Binding<Bool> {
+		Binding(get: { !model.offPlayers.contains(player) }, set: { model.turn(player, on: $0) })
 	}
 
 	private func setLaunchAtLogin(_ on: Bool) {
