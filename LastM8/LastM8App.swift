@@ -8,7 +8,8 @@ struct LastM8App: App {
 		MenuBarExtra {
 			MenuContent().environment(model)
 		} label: {
-			Image(nsImage: model.isPaused ? Self.dimmedIcon : NSImage(resource: .menuBarIcon)).accessibilityLabel("Last M8")
+			Image(nsImage: model.isPaused ? Self.dimmedIcon : NSImage(resource: .menuBarIcon))
+				.accessibilityLabel(model.isPaused ? "Last M8, paused" : "Last M8")
 		}
 
 		Settings {

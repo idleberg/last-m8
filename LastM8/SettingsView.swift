@@ -8,26 +8,32 @@ struct SettingsView: View {
 	var body: some View {
 		Grid(alignment: .leadingFirstTextBaseline) {
 			GridRow {
-				Text("General:").gridColumnAlignment(.trailing)
+				Text("General:").gridColumnAlignment(.trailing).accessibilityHidden(true)
 
 				Toggle("Launch at login", isOn: $launchAtLogin)
 					.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
 			}
 
 			GridRow {
-				Text("Players:")
+				Text("Players:").accessibilityHidden(true)
 
+				// VoiceOver doesn't link a grid's label column to its controls, so each group carries its own.
 				VStack(alignment: .leading) {
 					Toggle("Apple Music", isOn: isOn(.appleMusic))
 					Toggle("Spotify", isOn: isOn(.spotify))
 				}
+				.accessibilityElement(children: .contain)
+				.accessibilityLabel("Players")
 			}
 
 			Divider()
 
 			GridRow {
-				Text("Last.fm:")
+				Text("Last.fm:").accessibilityHidden(true)
+
 				account
+					.accessibilityElement(children: .contain)
+					.accessibilityLabel("Last.fm")
 			}
 
 			if let status = model.status {
