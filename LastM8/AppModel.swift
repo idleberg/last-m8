@@ -28,6 +28,8 @@ final class AppModel: NSObject {
 
 	private var connectTask: Task<Void, Never>?
 	private var dueTask: Task<Void, Never>?
+	private var flushTask: Task<Void, Never>?
+	private var retryTask: Task<Void, Never>?
 
 	override init() {
 		super.init()
@@ -45,6 +47,8 @@ final class AppModel: NSObject {
 
 		NSWorkspace.shared.notificationCenter.addObserver(
 			self, selector: #selector(applicationQuit), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
+
+		flush()
 	}
 
 	/// Connect: fetch a token, open last.fm to approve it, and poll until you have.
@@ -66,6 +70,7 @@ final class AppModel: NSObject {
 				try Keychain.save(username: session.name, key: session.key)
 				connection = .connected(username: session.name)
 				succeeded()
+				flush()
 			} catch {
 				guard !Task.isCancelled else {
 					return
@@ -161,7 +166,7 @@ final class AppModel: NSObject {
 		}
 	}
 
-	/// Appends the scrobble to the queue, then sends it; it stays queued until Last.fm accepts it (ADR 0003).
+	/// Appends the scrobble to the queue, then flushes it; it stays queued until Last.fm accepts it (ADR 0003).
 	private func send(_ scrobble: Scrobble) {
 		// A failed write still leaves it in the queue in memory, so it's sent anyway.
 		do {
@@ -170,32 +175,73 @@ final class AppModel: NSObject {
 			report(error, as: "Couldn't queue a scrobble")
 		}
 
-		guard let lastFM, case .connected = connection, let sessionKey = Keychain.session()?.key else {
+		flush()
+	}
+
+	/// Sends the queue in batches of up to 50, removing each once Last.fm accepts it; on failure, tries again in five minutes.
+	private func flush() {
+		guard flushTask == nil, let lastFM, case .connected = connection else {
 			return
 		}
 
-		Task {
-			do {
-				let _: IgnoredResponse = try await lastFM.call(
-					"track.scrobble",
-					[
-						"artist[0]": scrobble.artist, "track[0]": scrobble.title,
-						"timestamp[0]": String(Int(scrobble.startedAt.timeIntervalSince1970)), "sk": sessionKey,
-					])
-			} catch {
-				report(error, as: "Couldn't scrobble")
+		retryTask?.cancel()
 
-				return
-			}
+		flushTask = Task {
+			defer { flushTask = nil }
 
-			// Last.fm has it now; a failed write only leaves it in the file, not in the queue in memory.
-			do {
-				try queue.remove(scrobble)
-				succeeded()
-			} catch {
-				report(error, as: "Couldn't update the queue")
+			// Scrobbles queued mid-send go out in the next batch.
+			while case .connected = connection, let sessionKey = Keychain.session()?.key {
+				do {
+					try queue.dropExpired(at: .now)
+				} catch {
+					report(error, as: "Couldn't update the queue")
+				}
+
+				let batch = Array(queue.scrobbles.prefix(50))
+
+				guard !batch.isEmpty else {
+					return
+				}
+
+				do {
+					let _: IgnoredResponse = try await lastFM.call("track.scrobble", Self.scrobbleParameters(batch, sessionKey))
+				} catch {
+					let count = queue.scrobbles.count
+					let reason = error is URLError ? ", offline" : ""
+					report(error, as: "\(count) \(count == 1 ? "scrobble" : "scrobbles") queued\(reason)")
+
+					retryTask = Task {
+						try? await Task.sleep(for: .seconds(5 * 60))
+
+						if !Task.isCancelled {
+							flush()
+						}
+					}
+
+					return
+				}
+
+				// Last.fm has it now; a failed write only leaves it in the file, not in the queue in memory.
+				do {
+					try queue.remove(batch)
+					succeeded()
+				} catch {
+					report(error, as: "Couldn't update the queue")
+				}
 			}
 		}
+	}
+
+	private static func scrobbleParameters(_ batch: [Scrobble], _ sessionKey: String) -> [String: String] {
+		var parameters = ["sk": sessionKey]
+
+		for (index, scrobble) in batch.enumerated() {
+			parameters["artist[\(index)]"] = scrobble.artist
+			parameters["track[\(index)]"] = scrobble.title
+			parameters["timestamp[\(index)]"] = String(Int(scrobble.startedAt.timeIntervalSince1970))
+		}
+
+		return parameters
 	}
 
 	/// A player that quits counts as stopped, whether or not it said so.

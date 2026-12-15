@@ -127,9 +127,20 @@ struct Queue: Sendable {
 		try save()
 	}
 
-	mutating func remove(_ scrobble: Scrobble) throws {
-		scrobbles.removeAll { $0 == scrobble }
+	/// Removes a batch Last.fm accepted.
+	mutating func remove(_ batch: [Scrobble]) throws {
+		scrobbles.removeAll { batch.contains($0) }
 		try save()
+	}
+
+	/// Drops scrobbles that started more than 14 days before `now`, since Last.fm rejects them.
+	mutating func dropExpired(at now: Date) throws {
+		let count = scrobbles.count
+		scrobbles.removeAll { $0.startedAt < now - 14 * 24 * 60 * 60 }
+
+		if scrobbles.count != count {
+			try save()
+		}
 	}
 
 	private func save() throws {
