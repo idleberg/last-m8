@@ -1,0 +1,3 @@
+# Every scrobble goes through a queue on disk
+
+A play that becomes due is appended to the queue, a JSON file in Application Support, before anything is sent. The queue is then flushed in batches of up to 50 (`track.scrobble`'s limit), and a batch is removed only after Last.fm accepts it. Flushing happens after each new scrobble, on connect, at launch and every five minutes while scrobbles wait. Scrobbles older than 14 days are dropped, since Last.fm rejects them. This way being offline, a Last.fm outage or quitting mid-send loses nothing. Now playing, Love and Tag aren't queued: they only matter in the moment, and a failure shows in the status line.

@@ -1,0 +1,3 @@
+# mise runs the tools, hk runs the hooks
+
+`mise.toml` pins SwiftLint, hk and pkl, and its tasks (`build`, `test`, `lint`, `format`, `checks`) replace the Makefile that swift-cleansi and swift-io use. `hk.pkl` runs swift-format and SwiftLint before every commit, as in Band M8 and Rinse M8, replacing swift-io's lefthook. CI installs the same tools through `jdx/mise-action` and runs the same tasks, so local and CI checks can't drift. The project is a checked-in Xcode project with folders Xcode keeps in sync, and a shared scheme so `xcodebuild test` works on a fresh checkout. We rejected XcodeGen and a separate Swift package as more moving parts than one app needs.
