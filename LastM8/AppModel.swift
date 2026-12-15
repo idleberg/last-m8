@@ -20,6 +20,9 @@ final class AppModel: NSObject {
 
 	var currentTrack: CurrentTrack? { tracker.currentTrack }
 
+	/// Love: whether the current track is loved on Last.fm; false until Last.fm says.
+	private(set) var isLoved = false
+
 	private var queue = Queue()
 
 	/// The status line, and Last.fm's own message as its tooltip.
@@ -29,6 +32,7 @@ final class AppModel: NSObject {
 	private var connectTask: Task<Void, Never>?
 	private var dueTask: Task<Void, Never>?
 	private var flushTask: Task<Void, Never>?
+	private var loveCheckTask: Task<Void, Never>?
 	private var retryTask: Task<Void, Never>?
 
 	override init() {
@@ -71,6 +75,7 @@ final class AppModel: NSObject {
 				connection = .connected(username: session.name)
 				succeeded()
 				flush()
+				checkLove()
 			} catch {
 				guard !Task.isCancelled else {
 					return
@@ -90,7 +95,39 @@ final class AppModel: NSObject {
 	func disconnect() {
 		Keychain.delete()
 		connection = .disconnected
+		checkLove()
 		succeeded()
+	}
+
+	/// Loves or unloves the current track; on failure, Love goes back to the track's actual state.
+	func love(_ loved: Bool) {
+		guard
+			let lastFM, case .connected = connection,
+			let track = currentTrack?.track, let artist = track.artist, !artist.isEmpty,
+			let sessionKey = Keychain.session()?.key
+		else {
+			return
+		}
+
+		// An answer to the check still on its way would be older than this.
+		loveCheckTask?.cancel()
+
+		let wasLoved = isLoved
+		isLoved = loved
+
+		Task {
+			do {
+				let _: IgnoredResponse = try await lastFM.call(
+					loved ? "track.love" : "track.unlove", ["artist": artist, "track": track.title, "sk": sessionKey])
+				succeeded()
+			} catch {
+				if currentTrack?.track == track {
+					isLoved = wasLoved
+				}
+
+				report(error, as: loved ? "Couldn't love track" : "Couldn't unlove track")
+			}
+		}
 	}
 
 	/// Puts a failure on the status line.
@@ -123,8 +160,14 @@ final class AppModel: NSObject {
 			send(scrobble)
 		}
 
+		let previousTrack = currentTrack?.track
+
 		if tracker.hear(report, at: .now), let currentTrack {
 			sendNowPlaying(currentTrack.track)
+		}
+
+		if currentTrack?.track != previousTrack {
+			checkLove()
 		}
 
 		dueTask?.cancel()
@@ -162,6 +205,28 @@ final class AppModel: NSObject {
 				succeeded()
 			} catch {
 				report(error, as: "Couldn't send now playing")
+			}
+		}
+	}
+
+	/// Asks Last.fm whether the current track is loved; failures stay off the status line, as it doesn't know every track.
+	private func checkLove() {
+		loveCheckTask?.cancel()
+		isLoved = false
+
+		guard
+			let lastFM, case .connected(let username) = connection,
+			let track = currentTrack?.track, let artist = track.artist, !artist.isEmpty
+		else {
+			return
+		}
+
+		loveCheckTask = Task {
+			let info: TrackInfoResponse? = try? await lastFM.call(
+				"track.getInfo", ["artist": artist, "track": track.title, "username": username])
+
+			if let info, !Task.isCancelled {
+				isLoved = info.isLoved
 			}
 		}
 	}

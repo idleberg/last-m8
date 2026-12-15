@@ -41,6 +41,10 @@ private struct MenuContent: View {
 
 		Divider()
 
+		Toggle("Love", isOn: Binding(get: { model.isLoved }, set: { model.love($0) })).disabled(!canLove)
+
+		Divider()
+
 		Button("Settings…") {
 			// A menu bar app isn't active, so Settings would open behind other windows.
 			NSApp.activate()
@@ -49,5 +53,14 @@ private struct MenuContent: View {
 		.keyboardShortcut(",")
 
 		Button("Quit Last M8") { NSApp.terminate(nil) }.keyboardShortcut("q")
+	}
+
+	/// Love needs a connection and a current track; Last.fm can't love one without an artist.
+	private var canLove: Bool {
+		guard case .connected = model.connection, let artist = model.currentTrack?.track.artist else {
+			return false
+		}
+
+		return !artist.isEmpty
 	}
 }

@@ -81,3 +81,14 @@ struct LastFMError: LocalizedError, Decodable {
 		case message
 	}
 }
+
+/// `track.getInfo` asked with a username: just whether they love the track.
+struct TrackInfoResponse: Decodable, Sendable {
+	private struct Info: Decodable, Sendable {
+		let userloved: String
+	}
+
+	private let track: Info
+
+	var isLoved: Bool { track.userloved == "1" }
+}

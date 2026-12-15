@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import LastM8
@@ -8,5 +9,14 @@ struct LastFMTests {
 		let parameters = ["token": "yyyyyyyy", "method": "auth.getSession", "api_key": "xxxxxxxx"]
 
 		#expect(LastFM.signature(parameters, secret: "ilovecher") == "50b30c3b138fd7e02ae9d9f4b3e84c30")
+	}
+
+	// `track.getInfo` with a username, trimmed; Last.fm sends `userloved` as a string.
+	@Test func decodesLoveFromTrackInfo() throws {
+		let loved = Data(#"{"track":{"name":"Veridis Quo","userplaycount":"12","userloved":"1"}}"#.utf8)
+		let unloved = Data(#"{"track":{"name":"Veridis Quo","userplaycount":"0","userloved":"0"}}"#.utf8)
+
+		#expect(try JSONDecoder().decode(TrackInfoResponse.self, from: loved).isLoved)
+		#expect(try !JSONDecoder().decode(TrackInfoResponse.self, from: unloved).isLoved)
 	}
 }
