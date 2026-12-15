@@ -49,8 +49,13 @@ private struct MenuContent: View {
 	@Environment(\.openWindow) private var openWindow
 
 	var body: some View {
-		if let track = model.currentTrack?.track {
-			Text([track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
+		if let current = model.currentTrack {
+			let track = current.track
+
+			// Menus drop SwiftUI images, so the symbol is text; U+FE0E keeps it from drawing as an emoji.
+			Text(
+				(current.isPlaying ? "▶\u{FE0E} " : "⏸\u{FE0E} ")
+					+ [track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
 		} else {
 			QuietText()
 		}
