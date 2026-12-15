@@ -163,6 +163,7 @@ final class AppModel: NSObject {
 
 	/// Appends the scrobble to the queue, then sends it; it stays queued until Last.fm accepts it (ADR 0003).
 	private func send(_ scrobble: Scrobble) {
+		// A failed write still leaves it in the queue in memory, so it's sent anyway.
 		do {
 			try queue.append(scrobble)
 		} catch {
@@ -181,10 +182,18 @@ final class AppModel: NSObject {
 						"artist[0]": scrobble.artist, "track[0]": scrobble.title,
 						"timestamp[0]": String(Int(scrobble.startedAt.timeIntervalSince1970)), "sk": sessionKey,
 					])
+			} catch {
+				report(error, as: "Couldn't scrobble")
+
+				return
+			}
+
+			// Last.fm has it now; a failed write only leaves it in the file, not in the queue in memory.
+			do {
 				try queue.remove(scrobble)
 				succeeded()
 			} catch {
-				report(error, as: "Couldn't scrobble")
+				report(error, as: "Couldn't update the queue")
 			}
 		}
 	}

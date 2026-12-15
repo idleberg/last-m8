@@ -14,5 +14,6 @@ DerivedData/
 .DS_Store
 *.swp
 *~
+
 # Secrets
 Config/Secrets.xcconfig

@@ -84,6 +84,17 @@ struct PlayTrackerTests {
 		#expect(scrobble(at: 518) == replay)
 	}
 
+	@Test mutating func spotifySeekContinuesThePlayButReplayFromTheStartDoesNot() {
+		let spotify = { (position: Double) in
+			CurrentTrackTests.spotify("Playing").merging(["Playback Position": position]) { $1 }
+		}
+		hear(.spotify, spotify(0), at: 0)
+		_ = scrobble(at: 173)
+
+		#expect(!hear(.spotify, spotify(200), at: 180))
+		#expect(hear(.spotify, spotify(0), at: 345))
+	}
+
 	@Test mutating func dueDateMovesWithPausesAndClearsOnceScrobbled() {
 		hear(.appleMusic, Self.music("Playing"), at: 0)
 		#expect(tracker.dueDate == Self.start + 172.5)

@@ -31,6 +31,9 @@ struct PlayerReport: Sendable {
 	let state: State
 	let track: Track?
 	var duration: TimeInterval?
+
+	/// Seconds into the track; only Spotify says.
+	var position: TimeInterval?
 }
 
 extension PlayerReport {
@@ -46,6 +49,7 @@ extension PlayerReport {
 
 		// Milliseconds: Apple Music calls it Total Time, Spotify Duration.
 		duration = ((userInfo?["Total Time"] ?? userInfo?["Duration"]) as? NSNumber).map { $0.doubleValue / 1000 }
+		position = (userInfo?["Playback Position"] as? NSNumber)?.doubleValue
 	}
 }
 

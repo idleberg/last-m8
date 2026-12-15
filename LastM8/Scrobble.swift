@@ -44,6 +44,9 @@ struct PlayTracker: Sendable {
 		}
 	}
 
+	/// How far into the track a replay can be by the time Spotify reports it.
+	private static let replayPosition: TimeInterval = 5
+
 	private(set) var currentTrack: CurrentTrack?
 	private var play: Play?
 
@@ -73,10 +76,12 @@ struct PlayTracker: Sendable {
 			return false
 		}
 
-		// Apple Music's notifications carry no position, so Playing again only counts as a replay once the play was
-		// scrobbled; before that it's a duplicate (ADR 0001).
+		// Playing again only counts as a replay once the play was scrobbled; before that it's a duplicate (ADR 0001).
+		// Spotify also says where it is, so a seek doesn't count either.
 		let isOtherTrack = previous?.player != currentTrack.player || previous?.track != currentTrack.track
-		let isReplay = report.player == currentTrack.player && previous?.isPlaying == true && play?.isScrobbled == true
+		let isReplay =
+			report.player == currentTrack.player && previous?.isPlaying == true && play?.isScrobbled == true
+			&& (report.position ?? 0) < Self.replayPosition
 
 		if isOtherTrack || isReplay {
 			play = Play(track: currentTrack.track, duration: report.duration, startedAt: now, resumedAt: now)
