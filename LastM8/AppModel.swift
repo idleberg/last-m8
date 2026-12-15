@@ -1,0 +1,158 @@
+import AppKit
+import Observation
+import Security
+
+/// App state shared by the menu and Settings.
+@MainActor @Observable
+final class AppModel {
+	enum Connection: Equatable {
+		case disconnected
+		case connecting
+		case connected(username: String)
+	}
+
+	/// Nil when this build has no Last.fm API key.
+	let lastFM = LastFM()
+
+	private(set) var connection = Connection.disconnected
+
+	/// The status line, and Last.fm's own message as its tooltip.
+	private(set) var status: String?
+	private(set) var statusDetail: String?
+
+	private var connectTask: Task<Void, Never>?
+
+	init() {
+		if let session = Keychain.session() {
+			connection = .connected(username: session.username)
+		}
+	}
+
+	/// Connect: fetch a token, open last.fm to approve it, and poll until you have.
+	func connect() {
+		guard let lastFM else {
+			return
+		}
+
+		connectTask?.cancel()
+		connection = .connecting
+
+		connectTask = Task {
+			do {
+				let token: TokenResponse = try await lastFM.call("auth.getToken")
+				NSWorkspace.shared.open(lastFM.authURL(token: token.token))
+				let session = try await Self.waitForApproval(of: token.token, lastFM)
+				try Task.checkCancellation()
+
+				try Keychain.save(username: session.name, key: session.key)
+				connection = .connected(username: session.name)
+				succeeded()
+			} catch {
+				guard !Task.isCancelled else {
+					return
+				}
+
+				connection = .disconnected
+				report(error, as: "Couldn't connect to Last.fm")
+			}
+		}
+	}
+
+	func cancelConnect() {
+		connectTask?.cancel()
+		connection = .disconnected
+	}
+
+	func disconnect() {
+		Keychain.delete()
+		connection = .disconnected
+		succeeded()
+	}
+
+	/// Puts a failure on the status line.
+	func report(_ error: Error, as status: String) {
+		self.status = status
+		statusDetail = error.localizedDescription
+	}
+
+	/// Clears the status line.
+	func succeeded() {
+		status = nil
+		statusDetail = nil
+	}
+
+	private static func waitForApproval(of token: String, _ lastFM: LastFM) async throws -> SessionResponse.Session {
+		while true {
+			try await Task.sleep(for: .seconds(3))
+
+			do {
+				let response: SessionResponse = try await lastFM.call("auth.getSession", ["token": token])
+
+				return response.session
+			} catch let error as LastFMError where error.code == LastFMError.tokenNotAuthorized {
+				continue
+			}
+		}
+	}
+}
+
+private struct TokenResponse: Decodable, Sendable {
+	let token: String
+}
+
+private struct SessionResponse: Decodable, Sendable {
+	struct Session: Decodable, Sendable {
+		let name: String
+		let key: String
+	}
+
+	let session: Session
+}
+
+/// The session key, kept as one generic password whose account is the Last.fm username.
+private enum Keychain {
+	private static let service = "com.idleberg.LastM8"
+
+	static func session() -> (username: String, key: String)? {
+		let query: [CFString: Any] = [
+			kSecClass: kSecClassGenericPassword,
+			kSecAttrService: service,
+			kSecReturnAttributes: true,
+			kSecReturnData: true,
+			kSecMatchLimit: kSecMatchLimitOne,
+		]
+		var result: CFTypeRef?
+
+		guard
+			SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+			let item = result as? [CFString: Any],
+			let username = item[kSecAttrAccount] as? String,
+			let data = item[kSecValueData] as? Data,
+			let key = String(data: data, encoding: .utf8)
+		else {
+			return nil
+		}
+
+		return (username, key)
+	}
+
+	static func save(username: String, key: String) throws {
+		delete()
+
+		let item: [CFString: Any] = [
+			kSecClass: kSecClassGenericPassword,
+			kSecAttrService: service,
+			kSecAttrAccount: username,
+			kSecValueData: Data(key.utf8),
+		]
+		let status = SecItemAdd(item as CFDictionary, nil)
+
+		guard status == errSecSuccess else {
+			throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+		}
+	}
+
+	static func delete() {
+		SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
+	}
+}

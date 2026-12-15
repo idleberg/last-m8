@@ -1,0 +1,45 @@
+import SwiftUI
+
+@main
+struct LastM8App: App {
+	@State private var model = AppModel()
+
+	var body: some Scene {
+		MenuBarExtra("Last M8", systemImage: "music.note") {
+			MenuContent().environment(model)
+		}
+
+		Settings {
+			SettingsView().environment(model)
+		}
+	}
+}
+
+private struct MenuContent: View {
+	@Environment(AppModel.self) private var model
+	@Environment(\.openSettings) private var openSettings
+
+	var body: some View {
+		// The status line; while not connected, Connect takes its place.
+		if model.lastFM == nil {
+			Text("This build has no Last.fm API key.")
+		} else if case .connected = model.connection {
+			if let status = model.status {
+				Text(status).help(model.statusDetail ?? "")
+			}
+		} else {
+			Button("Connect to Last.fm…") { model.connect() }
+		}
+
+		Divider()
+
+		Button("Settings…") {
+			// A menu bar app isn't active, so Settings would open behind other windows.
+			NSApp.activate()
+			openSettings()
+		}
+		.keyboardShortcut(",")
+
+		Button("Quit Last M8") { NSApp.terminate(nil) }.keyboardShortcut("q")
+	}
+}
