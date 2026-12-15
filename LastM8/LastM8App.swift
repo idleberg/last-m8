@@ -5,8 +5,10 @@ struct LastM8App: App {
 	@State private var model = AppModel()
 
 	var body: some Scene {
-		MenuBarExtra("Last M8", systemImage: "music.note") {
+		MenuBarExtra {
 			MenuContent().environment(model)
+		} label: {
+			Image(.menuBarIcon).accessibilityLabel("Last M8")
 		}
 
 		Settings {
