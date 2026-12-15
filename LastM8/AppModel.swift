@@ -103,7 +103,33 @@ final class AppModel: NSObject {
 			return
 		}
 
+		let previous = currentTrack
 		currentTrack = CurrentTrack.updated(currentTrack, with: playerReport)
+
+		if let currentTrack, currentTrack.startsPlay(after: previous) {
+			sendNowPlaying(currentTrack.track)
+		}
+	}
+
+	/// Now playing: never queued, since it's stale by the time a retry would go out.
+	private func sendNowPlaying(_ track: Track) {
+		guard
+			let lastFM, case .connected = connection,
+			let artist = track.artist, !artist.isEmpty,
+			let sessionKey = Keychain.session()?.key
+		else {
+			return
+		}
+
+		Task {
+			do {
+				let _: IgnoredResponse = try await lastFM.call(
+					"track.updateNowPlaying", ["artist": artist, "track": track.title, "sk": sessionKey])
+				succeeded()
+			} catch {
+				report(error, as: "Couldn't send now playing")
+			}
+		}
 	}
 
 	/// A player that quits counts as stopped, whether or not it said so.
@@ -131,6 +157,9 @@ final class AppModel: NSObject {
 		}
 	}
 }
+
+/// An answer Last M8 only needs to have succeeded.
+private struct IgnoredResponse: Decodable, Sendable {}
 
 private struct TokenResponse: Decodable, Sendable {
 	let token: String

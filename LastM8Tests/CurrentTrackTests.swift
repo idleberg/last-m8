@@ -60,4 +60,23 @@ struct CurrentTrackTests {
 		#expect(afterPause?.player == .spotify)
 		#expect(otherStops?.player == .appleMusic)
 	}
+
+	/// Whether the last notification starts a play, after hearing the ones before it.
+	static func startsPlay(_ notifications: [(Player, UserInfo)]) -> Bool {
+		let previous = hear(notifications.dropLast())
+
+		return hear(notifications)?.startsPlay(after: previous) ?? false
+	}
+
+	@Test func newTrackStartsPlayButResumeAndRepeatedNotificationDoNot() {
+		let playing = (Player.appleMusic, Self.music("Playing"))
+
+		#expect(Self.startsPlay([playing]))
+		#expect(Self.startsPlay([playing, (.appleMusic, Self.music("Playing", "Air", "La femme d'argent"))]))
+		#expect(Self.startsPlay([playing, (.spotify, Self.spotify("Playing", "Air", "La femme d'argent"))]))
+		#expect(Self.startsPlay([playing, (.appleMusic, Self.music("Stopped")), playing]))
+		#expect(!Self.startsPlay([playing, playing]))
+		#expect(!Self.startsPlay([playing, (.appleMusic, Self.music("Paused")), playing]))
+		#expect(!Self.startsPlay([playing, (.appleMusic, Self.music("Paused"))]))
+	}
 }

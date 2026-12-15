@@ -79,4 +79,10 @@ struct CurrentTrack: Equatable, Sendable {
 			return CurrentTrack(player: report.player, track: track)
 		}
 	}
+
+	/// Whether this, the current track after `previous`, starts a play. Resuming and repeated notifications continue
+	/// the play already going.
+	func startsPlay(after previous: Self?) -> Bool {
+		isPlaying && (previous?.player != player || previous?.track != track)
+	}
 }

@@ -18,7 +18,7 @@ Subjects follow [Conventional Commits](https://www.conventionalcommits.org), low
 
 ## Domain docs
 
-`GLOSSARY.md` names things; use its terms in code, UI and docs. Decisions live in `docs/adr/`, work items in `docs/tickets/` (one file each, with its blockers). Add an ADR when a decision is hard to reverse or would surprise a reader.
+`GLOSSARY.md` names things; use its terms in code, UI and docs. Decisions live in `docs/adr/`, work items in `docs/tickets/` (one file each, with its blockers). When a ticket's work is complete, set its **Status** to `done` and tick its criteria. Add an ADR when a decision is hard to reverse or would surprise a reader.
 
 ## Coding standards
 
