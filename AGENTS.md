@@ -12,6 +12,10 @@ Tools and tasks come from `mise.toml`; run `mise install` once, which also insta
 
 The Last.fm API key and secret go in `Config/Secrets.xcconfig` (copy `Config/Secrets.example.xcconfig`). It is gitignored; without it the app builds but can't connect.
 
+## Commits
+
+Subjects follow [Conventional Commits](https://www.conventionalcommits.org), lowercase and without a scope: `feat: connect to Last.fm through the browser`.
+
 ## Domain docs
 
 `GLOSSARY.md` names things; use its terms in code, UI and docs. Decisions live in `docs/adr/`, work items in `docs/tickets/` (one file each, with its blockers). Add an ADR when a decision is hard to reverse or would surprise a reader.
