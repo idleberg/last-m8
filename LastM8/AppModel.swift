@@ -132,6 +132,28 @@ final class AppModel: NSObject {
 		}
 	}
 
+	/// Adds tags to the track; existing tags stay as they are.
+	func tag(_ track: Track, with tags: [String]) {
+		guard
+			let lastFM, case .connected = connection,
+			let artist = track.artist, !artist.isEmpty, !tags.isEmpty,
+			let sessionKey = Keychain.session()?.key
+		else {
+			return
+		}
+
+		Task {
+			do {
+				let _: IgnoredResponse = try await lastFM.call(
+					"track.addTags",
+					["artist": artist, "track": track.title, "tags": tags.joined(separator: ","), "sk": sessionKey])
+				succeeded()
+			} catch {
+				report(error, as: "Couldn't tag track")
+			}
+		}
+	}
+
 	/// Pauses or resumes scrobbling; scrobbles queued meanwhile go out once it ends.
 	func pause(_ paused: Bool) {
 		isPaused = paused

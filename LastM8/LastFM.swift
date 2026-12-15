@@ -28,6 +28,15 @@ struct LastFM: Sendable {
 		return Insecure.MD5.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
 	}
 
+	/// Tags typed as comma-separated text, trimmed; empty ones dropped, and repeats too, since Last.fm ignores case.
+	static func tags(_ text: String) -> [String] {
+		var seen = Set<String>()
+
+		return text.split(separator: ",")
+			.map { $0.trimmingCharacters(in: .whitespaces) }
+			.filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+	}
+
 	/// Where you approve a token from `auth.getToken`.
 	func authURL(token: String) -> URL {
 		URL(string: "https://www.last.fm/api/auth/?api_key=\(apiKey)&token=\(token)")!

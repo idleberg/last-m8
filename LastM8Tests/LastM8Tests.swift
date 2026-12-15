@@ -19,4 +19,10 @@ struct LastFMTests {
 		#expect(try JSONDecoder().decode(TrackInfoResponse.self, from: loved).isLoved)
 		#expect(try !JSONDecoder().decode(TrackInfoResponse.self, from: unloved).isLoved)
 	}
+
+	// The Tag window's field: comma-separated, so stray spaces, empty entries and repeats don't count toward the 10.
+	@Test func readsTagsFromCommaSeparatedText() {
+		#expect(LastFM.tags(" french house, electronic,, French House ,") == ["french house", "electronic"])
+		#expect(LastFM.tags(" , ").isEmpty)
+	}
 }

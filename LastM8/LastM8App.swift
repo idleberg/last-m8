@@ -14,6 +14,16 @@ struct LastM8App: App {
 		Settings {
 			SettingsView().environment(model)
 		}
+
+		// One window per track, so tags go to the track Tag… was chosen for even if another starts meanwhile.
+		WindowGroup("Tag", id: "tag", for: Track.self) { $track in
+			if let track {
+				TagView(track: track).environment(model)
+			}
+		}
+		.windowResizability(.contentSize)
+		.defaultLaunchBehavior(.suppressed)
+		.restorationBehavior(.disabled)
 	}
 
 	/// The menu bar icon at 40% strength, for Pause; drawn into the image, since the menu bar shows the label as a template image.
@@ -35,6 +45,7 @@ struct LastM8App: App {
 private struct MenuContent: View {
 	@Environment(AppModel.self) private var model
 	@Environment(\.openSettings) private var openSettings
+	@Environment(\.openWindow) private var openWindow
 
 	var body: some View {
 		if let track = model.currentTrack?.track {
@@ -56,7 +67,19 @@ private struct MenuContent: View {
 
 		Divider()
 
-		Toggle("Love", isOn: Binding(get: { model.isLoved }, set: { model.love($0) })).disabled(!canLove)
+		Toggle("Love", isOn: Binding(get: { model.isLoved }, set: { model.love($0) })).disabled(!canLoveOrTag)
+
+		Button("Tag…") {
+			guard let track = model.currentTrack?.track else {
+				return
+			}
+
+			// A menu bar app isn't active, so the window would open behind other windows.
+			NSApp.activate()
+			openWindow(id: "tag", value: track)
+		}
+		.disabled(!canLoveOrTag)
+
 		Toggle("Pause Scrobbling", isOn: Binding(get: { model.isPaused }, set: { model.pause($0) }))
 
 		Divider()
@@ -71,8 +94,8 @@ private struct MenuContent: View {
 		Button("Quit Last M8") { NSApp.terminate(nil) }.keyboardShortcut("q")
 	}
 
-	/// Love needs a connection and a current track; Last.fm can't love one without an artist.
-	private var canLove: Bool {
+	/// Love and Tag… need a connection and a current track; Last.fm can't love or tag one without an artist.
+	private var canLoveOrTag: Bool {
 		guard case .connected = model.connection, let artist = model.currentTrack?.track.artist else {
 			return false
 		}

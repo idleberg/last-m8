@@ -14,7 +14,7 @@ enum Player: String, CaseIterable, Sendable {
 	}
 }
 
-struct Track: Equatable, Sendable {
+struct Track: Codable, Hashable, Sendable {
 	let artist: String?
 	let title: String
 }
