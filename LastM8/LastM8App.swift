@@ -52,7 +52,7 @@ private struct MenuContent: View {
 		if let track = model.currentTrack?.track {
 			Text([track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
 		} else {
-			Text("It's oh so quiet")
+			QuietText()
 		}
 
 		// The status line; while not connected, Connect takes its place.
@@ -109,5 +109,15 @@ private struct MenuContent: View {
 		}
 
 		return !artist.isEmpty
+	}
+}
+
+/// Shown while nothing plays; a new one each time, since leaving and coming back resets its state.
+private struct QuietText: View {
+	@State private var text = ["In a silent way", "It's oh so quiet", "Quiet Dawn", "Surrounding Silence"]
+		.randomElement()!
+
+	var body: some View {
+		Text(text)
 	}
 }
