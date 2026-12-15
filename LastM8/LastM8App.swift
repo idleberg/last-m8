@@ -8,13 +8,28 @@ struct LastM8App: App {
 		MenuBarExtra {
 			MenuContent().environment(model)
 		} label: {
-			Image(.menuBarIcon).accessibilityLabel("Last M8")
+			Image(nsImage: model.isPaused ? Self.dimmedIcon : NSImage(resource: .menuBarIcon)).accessibilityLabel("Last M8")
 		}
 
 		Settings {
 			SettingsView().environment(model)
 		}
 	}
+
+	/// The menu bar icon at 40% strength, for Pause; drawn into the image, since the menu bar shows the label as a template image.
+	private static let dimmedIcon: NSImage = {
+		let icon = NSImage(resource: .menuBarIcon)
+
+		let dimmed = NSImage(size: icon.size, flipped: false) { rect in
+			icon.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 0.4)
+
+			return true
+		}
+
+		dimmed.isTemplate = true
+
+		return dimmed
+	}()
 }
 
 private struct MenuContent: View {
@@ -42,6 +57,7 @@ private struct MenuContent: View {
 		Divider()
 
 		Toggle("Love", isOn: Binding(get: { model.isLoved }, set: { model.love($0) })).disabled(!canLove)
+		Toggle("Pause Scrobbling", isOn: Binding(get: { model.isPaused }, set: { model.pause($0) }))
 
 		Divider()
 

@@ -1,6 +1,5 @@
 import AppKit
 import Observation
-import Security
 
 /// App state shared by the menu and Settings.
 @MainActor @Observable
@@ -22,6 +21,9 @@ final class AppModel: NSObject {
 
 	/// Love: whether the current track is loved on Last.fm; false until Last.fm says.
 	private(set) var isLoved = false
+
+	/// Pause: while true, neither now playing nor scrobbles go to Last.fm.
+	private(set) var isPaused = UserDefaults.standard.bool(forKey: "isPaused")
 
 	private var queue = Queue()
 
@@ -130,6 +132,13 @@ final class AppModel: NSObject {
 		}
 	}
 
+	/// Pauses or resumes scrobbling; scrobbles queued meanwhile go out once it ends.
+	func pause(_ paused: Bool) {
+		isPaused = paused
+		UserDefaults.standard.set(paused, forKey: "isPaused")
+		flush()
+	}
+
 	/// Puts a failure on the status line.
 	func report(_ error: Error, as status: String) {
 		self.status = status
@@ -191,7 +200,7 @@ final class AppModel: NSObject {
 	/// Now playing: never queued, since it's stale by the time a retry would go out.
 	private func sendNowPlaying(_ track: Track) {
 		guard
-			let lastFM, case .connected = connection,
+			!isPaused, let lastFM, case .connected = connection,
 			let artist = track.artist, !artist.isEmpty,
 			let sessionKey = Keychain.session()?.key
 		else {
@@ -233,6 +242,11 @@ final class AppModel: NSObject {
 
 	/// Appends the scrobble to the queue, then flushes it; it stays queued until Last.fm accepts it (ADR 0003).
 	private func send(_ scrobble: Scrobble) {
+		// Due while paused: dropped, since the tracker already counts the play as scrobbled.
+		guard !isPaused else {
+			return
+		}
+
 		// A failed write still leaves it in the queue in memory, so it's sent anyway.
 		do {
 			try queue.append(scrobble)
@@ -244,8 +258,9 @@ final class AppModel: NSObject {
 	}
 
 	/// Sends the queue in batches of up to 50, removing each once Last.fm accepts it; on failure, tries again in five minutes.
+	/// While paused, the queue waits.
 	private func flush() {
-		guard flushTask == nil, let lastFM, case .connected = connection else {
+		guard flushTask == nil, !isPaused, let lastFM, case .connected = connection else {
 			return
 		}
 
@@ -255,7 +270,7 @@ final class AppModel: NSObject {
 			defer { flushTask = nil }
 
 			// Scrobbles queued mid-send go out in the next batch.
-			while case .connected = connection, let sessionKey = Keychain.session()?.key {
+			while !isPaused, case .connected = connection, let sessionKey = Keychain.session()?.key {
 				do {
 					try queue.dropExpired(at: .now)
 				} catch {
@@ -349,52 +364,4 @@ private struct SessionResponse: Decodable, Sendable {
 	}
 
 	let session: Session
-}
-
-/// The session key, kept as one generic password whose account is the Last.fm username.
-private enum Keychain {
-	private static let service = "com.idleberg.LastM8"
-
-	static func session() -> (username: String, key: String)? {
-		let query: [CFString: Any] = [
-			kSecClass: kSecClassGenericPassword,
-			kSecAttrService: service,
-			kSecReturnAttributes: true,
-			kSecReturnData: true,
-			kSecMatchLimit: kSecMatchLimitOne,
-		]
-		var result: CFTypeRef?
-
-		guard
-			SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-			let item = result as? [CFString: Any],
-			let username = item[kSecAttrAccount] as? String,
-			let data = item[kSecValueData] as? Data,
-			let key = String(data: data, encoding: .utf8)
-		else {
-			return nil
-		}
-
-		return (username, key)
-	}
-
-	static func save(username: String, key: String) throws {
-		delete()
-
-		let item: [CFString: Any] = [
-			kSecClass: kSecClassGenericPassword,
-			kSecAttrService: service,
-			kSecAttrAccount: username,
-			kSecValueData: Data(key.utf8),
-		]
-		let status = SecItemAdd(item as CFDictionary, nil)
-
-		guard status == errSecSuccess else {
-			throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
-		}
-	}
-
-	static func delete() {
-		SecItemDelete([kSecClass: kSecClassGenericPassword, kSecAttrService: service] as CFDictionary)
-	}
 }
