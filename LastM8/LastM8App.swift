@@ -86,7 +86,7 @@ private struct MenuContent: View {
 
 		// Last.fm usernames are letters, digits, - and _, so they need no escaping.
 		if case .connected(let username) = model.connection {
-			Link("Open Last.fm Profile", destination: URL(string: "https://www.last.fm/user/\(username)")!)
+			Link("Open Profile", destination: URL(string: "https://www.last.fm/user/\(username)")!)
 		}
 
 		Divider()
