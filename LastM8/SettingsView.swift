@@ -1,7 +1,9 @@
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
 	@Environment(AppModel.self) private var model
+	@State private var launchAtLogin = SMAppService.mainApp.status == .enabled
 
 	var body: some View {
 		Form {
@@ -22,6 +24,9 @@ struct SettingsView: View {
 				}
 			}
 
+			Toggle("Launch at login", isOn: $launchAtLogin)
+				.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
+
 			if let status = model.status {
 				Text(status)
 					.foregroundStyle(.secondary)
@@ -30,5 +35,37 @@ struct SettingsView: View {
 		}
 		.padding()
 		.frame(width: 400)
+
+		// Login items can change in System Settings while Last M8 runs.
+		.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+			launchAtLogin = SMAppService.mainApp.status == .enabled
+		}
+	}
+
+	private func setLaunchAtLogin(_ on: Bool) {
+		let service = SMAppService.mainApp
+
+		guard on != (service.status == .enabled) else {
+			return
+		}
+
+		do {
+			if on {
+				try service.register()
+			} else {
+				try service.unregister()
+			}
+
+			model.succeeded()
+		} catch {
+			model.report(error, as: "Couldn't change Launch at login.")
+		}
+
+		// Once turned off in System Settings, registering needs the user's approval there again.
+		if service.status == .requiresApproval {
+			SMAppService.openSystemSettingsLoginItems()
+		}
+
+		launchAtLogin = service.status == .enabled
 	}
 }
