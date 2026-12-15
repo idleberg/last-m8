@@ -30,6 +30,7 @@ struct PlayerReport: Sendable {
 	let player: Player
 	let state: State
 	let track: Track?
+	var duration: TimeInterval?
 }
 
 extension PlayerReport {
@@ -42,6 +43,9 @@ extension PlayerReport {
 		self.player = player
 		self.state = state
 		track = (userInfo?["Name"] as? String).map { Track(artist: userInfo?["Artist"] as? String, title: $0) }
+
+		// Milliseconds: Apple Music calls it Total Time, Spotify Duration.
+		duration = ((userInfo?["Total Time"] ?? userInfo?["Duration"]) as? NSNumber).map { $0.doubleValue / 1000 }
 	}
 }
 
@@ -78,11 +82,5 @@ struct CurrentTrack: Equatable, Sendable {
 
 			return CurrentTrack(player: report.player, track: track)
 		}
-	}
-
-	/// Whether this, the current track after `previous`, starts a play. Resuming and repeated notifications continue
-	/// the play already going.
-	func startsPlay(after previous: Self?) -> Bool {
-		isPlaying && (previous?.player != player || previous?.track != track)
 	}
 }

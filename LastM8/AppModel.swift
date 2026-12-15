@@ -16,13 +16,18 @@ final class AppModel: NSObject {
 
 	private(set) var connection = Connection.disconnected
 
-	private(set) var currentTrack: CurrentTrack?
+	private var tracker = PlayTracker()
+
+	var currentTrack: CurrentTrack? { tracker.currentTrack }
+
+	private var queue = Queue()
 
 	/// The status line, and Last.fm's own message as its tooltip.
 	private(set) var status: String?
 	private(set) var statusDetail: String?
 
 	private var connectTask: Task<Void, Never>?
+	private var dueTask: Task<Void, Never>?
 
 	override init() {
 		super.init()
@@ -103,11 +108,35 @@ final class AppModel: NSObject {
 			return
 		}
 
-		let previous = currentTrack
-		currentTrack = CurrentTrack.updated(currentTrack, with: playerReport)
+		hear(playerReport)
+	}
 
-		if let currentTrack, currentTrack.startsPlay(after: previous) {
+	/// Hears what a player reports: sends now playing when it starts a play, and waits for the play to become due.
+	private func hear(_ report: PlayerReport) {
+		// A play due just now still counts, before this report replaces it.
+		if let scrobble = tracker.scrobble(at: .now) {
+			send(scrobble)
+		}
+
+		if tracker.hear(report, at: .now), let currentTrack {
 			sendNowPlaying(currentTrack.track)
+		}
+
+		dueTask?.cancel()
+
+		guard let dueDate = tracker.dueDate else {
+			return
+		}
+
+		dueTask = Task {
+			// A second late, so rounding never wakes it just before the play is due.
+			try? await Task.sleep(for: .seconds(max(0, dueDate.timeIntervalSinceNow + 1)))
+
+			guard !Task.isCancelled, let scrobble = tracker.scrobble(at: .now) else {
+				return
+			}
+
+			send(scrobble)
 		}
 	}
 
@@ -132,6 +161,34 @@ final class AppModel: NSObject {
 		}
 	}
 
+	/// Appends the scrobble to the queue, then sends it; it stays queued until Last.fm accepts it (ADR 0003).
+	private func send(_ scrobble: Scrobble) {
+		do {
+			try queue.append(scrobble)
+		} catch {
+			report(error, as: "Couldn't queue a scrobble")
+		}
+
+		guard let lastFM, case .connected = connection, let sessionKey = Keychain.session()?.key else {
+			return
+		}
+
+		Task {
+			do {
+				let _: IgnoredResponse = try await lastFM.call(
+					"track.scrobble",
+					[
+						"artist[0]": scrobble.artist, "track[0]": scrobble.title,
+						"timestamp[0]": String(Int(scrobble.startedAt.timeIntervalSince1970)), "sk": sessionKey,
+					])
+				try queue.remove(scrobble)
+				succeeded()
+			} catch {
+				report(error, as: "Couldn't scrobble")
+			}
+		}
+	}
+
 	/// A player that quits counts as stopped, whether or not it said so.
 	@objc private func applicationQuit(_ notification: Notification) {
 		let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
@@ -140,7 +197,7 @@ final class AppModel: NSObject {
 			return
 		}
 
-		currentTrack = CurrentTrack.updated(currentTrack, with: PlayerReport(player: player, state: .stopped, track: nil))
+		hear(PlayerReport(player: player, state: .stopped, track: nil))
 	}
 
 	private static func waitForApproval(of token: String, _ lastFM: LastFM) async throws -> SessionResponse.Session {
