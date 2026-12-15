@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
 	@Environment(AppModel.self) private var model
 	@State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+	@State private var confirmingDisconnect = false
 
 	var body: some View {
 		Grid(alignment: .leadingFirstTextBaseline) {
@@ -70,7 +71,12 @@ struct SettingsView: View {
 			case .connected(let username):
 				HStack {
 					Text("Connected as \(username)")
+					Button("Disconnect") { confirmingDisconnect = true }
+				}
+				.confirmationDialog("Disconnect from Last.fm?", isPresented: $confirmingDisconnect) {
 					Button("Disconnect") { model.disconnect() }
+				} message: {
+					Text("Queued scrobbles wait until you connect again.")
 				}
 			}
 		}

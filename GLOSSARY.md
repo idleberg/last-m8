@@ -51,5 +51,5 @@ _Avoid_: Log in, sign in, authenticate
 ### Menu
 
 **Status line**:
-The disabled line under the current track that says what's wrong: a queue that won't send, or an action that failed. While not connected, an enabled Connect to Last.fm… item takes its place. It clears on the next success. Last M8's version of the M8 error bar; there are no alerts or system notifications.
+The disabled line under the current track that says what's wrong: a queue that won't send, or an action that failed. While not connected, an enabled Connect to Last.fm… item takes its place. It clears on the next success. Last M8's version of the M8 error bar; failures never show as alerts or system notifications.
 _Avoid_: Error bar, banner, toast
