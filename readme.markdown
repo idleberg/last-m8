@@ -1,6 +1,6 @@
 # Last M8
 
-A macOS menu bar app that scrobbles what Apple Music and Spotify play to [Last.fm](https://www.last.fm).
+A minimal [Last.fm](https://www.last.fm) client living in your menubar. No track lost at sea.
 
 ## Features
 
@@ -8,7 +8,6 @@ A macOS menu bar app that scrobbles what Apple Music and Spotify play to [Last.f
 - Love or tag the current track from the menu
 - Pause scrobbling whenever you'd rather not share
 - Keep scrobbles made offline and send them once Last.fm is back
-- Turn either player off, or launch at login, in Settings
 - Connect through the browser, store password in you keychain
 
 ## Installation
