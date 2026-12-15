@@ -7,52 +7,54 @@ struct SettingsView: View {
 	@State private var confirmingDisconnect = false
 
 	var body: some View {
-		Grid(alignment: .leadingFirstTextBaseline) {
-			GridRow {
-				Text("General:").gridColumnAlignment(.trailing).accessibilityHidden(true)
-
-				Toggle("Launch at login", isOn: $launchAtLogin)
-					.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
-			}
-
-			GridRow {
-				Text("Players:").accessibilityHidden(true)
-
-				// VoiceOver doesn't link a grid's label column to its controls, so each group carries its own.
-				VStack(alignment: .leading) {
-					Toggle("Apple Music", isOn: isOn(.appleMusic))
-					Toggle("Spotify", isOn: isOn(.spotify))
+		Form {
+			section("General") {
+				Toggle(isOn: $launchAtLogin) {
+					Text("Launch at login")
+					Text("Start Last M8 when you log in.")
 				}
-				.accessibilityElement(children: .contain)
-				.accessibilityLabel("Players")
+				.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
 			}
 
-			Divider()
+			section("Players") {
+				Toggle(isOn: isOn(.appleMusic)) {
+					Text("Apple Music")
+					Text("Scrobble songs played in Music.")
+				}
 
-			GridRow {
-				Text("Last.fm:").accessibilityHidden(true)
+				Toggle(isOn: isOn(.spotify)) {
+					Text("Spotify")
+					Text("Scrobble songs played Spotify.")
+				}
+			}
 
+			section("Last.fm") {
 				account
-					.accessibilityElement(children: .contain)
-					.accessibilityLabel("Last.fm")
-			}
 
-			if let status = model.status {
-				GridRow {
-					Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
-
+				if let status = model.status {
 					Text(status)
 						.foregroundStyle(.secondary)
 						.help(model.statusDetail ?? "")
 				}
 			}
 		}
-		.padding()
-		.frame(width: 400)
+		.formStyle(.grouped)
+		.toggleStyle(.switch)
+		.frame(width: 450)
+		.fixedSize()
 
 		// Login items can change in System Settings while Last M8 runs.
 		.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
 			launchAtLogin = SMAppService.mainApp.status == .enabled
+		}
+	}
+
+	/// VoiceOver doesn't read a form section's header with its controls, so each row carries the section's name too.
+	private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+		Section(title) {
+			Group(content: content)
+				.accessibilityElement(children: .contain)
+				.accessibilityLabel(title)
 		}
 	}
 
@@ -62,15 +64,15 @@ struct SettingsView: View {
 		} else {
 			switch model.connection {
 			case .disconnected:
-				Button("Connect to Last.fm") { model.connect() }
+				LabeledContent("Not connected") {
+					Button("Connect") { model.connect() }
+				}
 			case .connecting:
-				HStack {
-					Text("Approve Last M8 in your browser…")
+				LabeledContent("Approve Last M8 in your browser…") {
 					Button("Cancel") { model.cancelConnect() }
 				}
 			case .connected(let username):
-				HStack {
-					Text("Connected as \(username)")
+				LabeledContent("Connected as \(username)") {
 					Button("Disconnect") { confirmingDisconnect = true }
 				}
 				.confirmationDialog("Disconnect from Last.fm?", isPresented: $confirmingDisconnect) {

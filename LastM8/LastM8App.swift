@@ -75,9 +75,8 @@ private struct MenuContent: View {
 				return
 			}
 
-			// A menu bar app isn't active, so the window would open behind other windows.
-			NSApp.activate()
 			openWindow(id: "tag", value: track)
+			bringToFront()
 		}
 		.disabled(!canLoveOrTag)
 
@@ -93,13 +92,18 @@ private struct MenuContent: View {
 		Divider()
 
 		Button("Settings…") {
-			// A menu bar app isn't active, so Settings would open behind other windows.
-			NSApp.activate()
 			openSettings()
+			bringToFront()
 		}
 		.keyboardShortcut(",")
 
 		Button("Quit Last M8") { NSApp.terminate(nil) }.keyboardShortcut("q")
+	}
+
+	/// A menu bar app isn't active, so its windows open behind other apps' windows. The newer `activate()` only asks the
+	/// frontmost app to step aside, which it mostly doesn't; the deprecated call still takes over, after the menu has closed.
+	private func bringToFront() {
+		Task { NSApp.activate(ignoringOtherApps: true) }
 	}
 
 	/// Love and Tag… need a connection and a current track; Last.fm can't love or tag one without an artist.
