@@ -20,6 +20,12 @@ private struct MenuContent: View {
 	@Environment(\.openSettings) private var openSettings
 
 	var body: some View {
+		if let track = model.currentTrack?.track {
+			Text([track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
+		} else {
+			Text("Nothing playing")
+		}
+
 		// The status line; while not connected, Connect takes its place.
 		if model.lastFM == nil {
 			Text("This build has no Last.fm API key.")

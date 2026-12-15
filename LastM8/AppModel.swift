@@ -4,7 +4,7 @@ import Security
 
 /// App state shared by the menu and Settings.
 @MainActor @Observable
-final class AppModel {
+final class AppModel: NSObject {
 	enum Connection: Equatable {
 		case disconnected
 		case connecting
@@ -16,16 +16,30 @@ final class AppModel {
 
 	private(set) var connection = Connection.disconnected
 
+	private(set) var currentTrack: CurrentTrack?
+
 	/// The status line, and Last.fm's own message as its tooltip.
 	private(set) var status: String?
 	private(set) var statusDetail: String?
 
 	private var connectTask: Task<Void, Never>?
 
-	init() {
+	override init() {
+		super.init()
+
 		if let session = Keychain.session() {
 			connection = .connected(username: session.username)
 		}
+
+		// Delivered immediately: a menu bar app is never active, so AppKit would otherwise hold them back.
+		for player in Player.allCases {
+			DistributedNotificationCenter.default().addObserver(
+				self, selector: #selector(playerChanged), name: player.notification, object: nil,
+				suspensionBehavior: .deliverImmediately)
+		}
+
+		NSWorkspace.shared.notificationCenter.addObserver(
+			self, selector: #selector(applicationQuit), name: NSWorkspace.didTerminateApplicationNotification, object: nil)
 	}
 
 	/// Connect: fetch a token, open last.fm to approve it, and poll until you have.
@@ -79,6 +93,28 @@ final class AppModel {
 	func succeeded() {
 		status = nil
 		statusDetail = nil
+	}
+
+	@objc private func playerChanged(_ notification: Notification) {
+		guard
+			let player = Player.allCases.first(where: { $0.notification == notification.name }),
+			let playerReport = PlayerReport(player, userInfo: notification.userInfo)
+		else {
+			return
+		}
+
+		currentTrack = CurrentTrack.updated(currentTrack, with: playerReport)
+	}
+
+	/// A player that quits counts as stopped, whether or not it said so.
+	@objc private func applicationQuit(_ notification: Notification) {
+		let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+
+		guard let player = application?.bundleIdentifier.flatMap(Player.init(rawValue:)) else {
+			return
+		}
+
+		currentTrack = CurrentTrack.updated(currentTrack, with: PlayerReport(player: player, state: .stopped, track: nil))
 	}
 
 	private static func waitForApproval(of token: String, _ lastFM: LastFM) async throws -> SessionResponse.Session {
