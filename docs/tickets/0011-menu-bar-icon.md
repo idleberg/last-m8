@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [x] A transparent template image of the glyph, made from the app icon's SVG, is in the asset catalog with vector data preserved
 - [x] The menu bar shows it at menu bar size, legible in both light and dark mode
