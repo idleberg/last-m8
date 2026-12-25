@@ -19,14 +19,7 @@ struct SettingsView: View {
 				.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
 
 				if let launchAtLoginError {
-					Label {
-						VStack(alignment: .leading) {
-							Text("Couldn't change Launch at login.")
-							Text(launchAtLoginError).foregroundStyle(.secondary)
-						}
-					} icon: {
-						Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
-					}
+					FailureLabel(title: "Couldn't change Launch at login.", detail: launchAtLoginError)
 				}
 			}
 
@@ -46,9 +39,7 @@ struct SettingsView: View {
 				account
 
 				if let status = model.status {
-					Text(status)
-						.foregroundStyle(.secondary)
-						.help(model.statusDetail ?? "")
+					FailureLabel(title: status, detail: model.statusDetail ?? "")
 				}
 			}
 		}
@@ -133,5 +124,22 @@ struct SettingsView: View {
 		}
 
 		launchAtLogin = service.status == .enabled
+	}
+}
+
+/// A failure in Settings: a red warning symbol, what failed, and the system's or Last.fm's message below it.
+private struct FailureLabel: View {
+	let title: String
+	let detail: String
+
+	var body: some View {
+		Label {
+			VStack(alignment: .leading) {
+				Text(title)
+				Text(detail).foregroundStyle(.secondary)
+			}
+		} icon: {
+			Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+		}
 	}
 }
