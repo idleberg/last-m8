@@ -12,6 +12,13 @@ Tools and tasks come from `mise.toml`; run `mise install` once, which also insta
 
 The Last.fm API key and secret go in `Config/Secrets.xcconfig` (copy `Config/Secrets.example.xcconfig`). It is gitignored; without it the app builds but can't connect.
 
+To sign local builds, so a rebuilt app doesn't ask for the keychain password again, put your identity (`security find-identity -v -p codesigning`) in `mise.local.toml`, which Git ignores. Without it, builds are ad-hoc signed.
+
+```toml
+[env]
+APPLE_SIGNING_IDENTITY = "Developer ID Application: <Name> (<TEAMID>)"
+```
+
 ## Commits
 
 Subjects follow [Conventional Commits](https://www.conventionalcommits.org), lowercase and without a scope: `feat: connect to Last.fm through the browser`.

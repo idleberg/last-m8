@@ -11,7 +11,18 @@ postinstall = "hk install --mise"
 
 [tasks.build]
 description = "Build the app in Release configuration"
-run = "xcodebuild -scheme LastM8 -configuration Release -derivedDataPath build build"
+
+# Signed after the build, because Xcode's own signing adds get-task-allow.
+run = '''
+# Xcode doesn't re-sign an unchanged app, so an earlier identity would stick.
+rm -rf "build/Build/Products/Release/Last M8.app"
+
+xcodebuild -scheme LastM8 -configuration Release -derivedDataPath build build
+
+if [ -n "${APPLE_SIGNING_IDENTITY:-}" ]; then
+	codesign --force --options runtime --timestamp=none --sign "$APPLE_SIGNING_IDENTITY" "build/Build/Products/Release/Last M8.app"
+fi
+'''
 
 [tasks.test]
 description = "Run the unit tests"

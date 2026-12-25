@@ -17,3 +17,4 @@ DerivedData/
 
 # Secrets
 Config/Secrets.xcconfig
+mise.local.toml
