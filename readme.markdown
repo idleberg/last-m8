@@ -12,7 +12,7 @@ A minimal [Last.fm](https://www.last.fm) client living in your menubar. No track
 
 ## Installation
 
-Download the latest version for your Mac (Apple silicon: `arm64`, Intel: `x86_64`) from the [releases page](https://github.com/idleberg/last-m8/releases/latest), unzip it and move Last M8 to Applications. The app isn't notarized, so open it the first time with right-click → Open.
+Download the latest version for your Mac (Apple silicon: `arm64`, Intel: `x86_64`) from the [releases page](https://github.com/idleberg/last-m8/releases/latest), unzip it and move Last M8 to Applications.
 
 You can also install using Homebrew:
 
