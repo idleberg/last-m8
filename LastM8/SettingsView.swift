@@ -4,6 +4,9 @@ import SwiftUI
 struct SettingsView: View {
 	@Environment(AppModel.self) private var model
 	@State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+	/// The system's message when the last change to Launch at login failed.
+	@State private var launchAtLoginError: String?
 	@State private var confirmingDisconnect = false
 
 	var body: some View {
@@ -14,6 +17,17 @@ struct SettingsView: View {
 					Text("Start Last M8 when you log in.")
 				}
 				.onChange(of: launchAtLogin) { _, on in setLaunchAtLogin(on) }
+
+				if let launchAtLoginError {
+					Label {
+						VStack(alignment: .leading) {
+							Text("Couldn't change Launch at login.")
+							Text(launchAtLoginError).foregroundStyle(.secondary)
+						}
+					} icon: {
+						Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+					}
+				}
 			}
 
 			section("Players") {
@@ -45,7 +59,13 @@ struct SettingsView: View {
 
 		// Login items can change in System Settings while Last M8 runs.
 		.onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-			launchAtLogin = SMAppService.mainApp.status == .enabled
+			let isEnabled = SMAppService.mainApp.status == .enabled
+
+			// A change made there also outdates the failure.
+			if isEnabled != launchAtLogin {
+				launchAtLogin = isEnabled
+				launchAtLoginError = nil
+			}
 		}
 	}
 
@@ -102,9 +122,9 @@ struct SettingsView: View {
 				try service.unregister()
 			}
 
-			model.succeeded()
+			launchAtLoginError = nil
 		} catch {
-			model.report(error, as: "Couldn't change Launch at login.")
+			launchAtLoginError = error.localizedDescription
 		}
 
 		// Once turned off in System Settings, registering needs the user's approval there again.

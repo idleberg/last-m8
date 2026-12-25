@@ -24,7 +24,7 @@ return data
 
 - Swift 6 language mode, strict concurrency. UI state lives on the main actor; pure logic (`PlayTracker`, `LastFM.signature`) stays free of actors so tests can call it directly.
 - Use the words from `GLOSSARY.md` in type, property and UI names.
-- Failures go to the status line (`AppModel.report`), never to alerts or notifications.
+- Failures go to the status line (`AppModel.report`), never to alerts or notifications. The exception is Launch at login, whose failure shows under its switch in Settings.
 
 ## Markdown
 
