@@ -89,12 +89,12 @@ private struct MenuContent: View {
 
 		Toggle("Pause Scrobbling", isOn: Binding(get: { model.isPaused }, set: { model.pause($0) }))
 
+		Divider()
+
 		// Last.fm usernames are letters, digits, - and _, so they need no escaping.
 		if case .connected(let username) = model.connection {
 			Link("Open Profile", destination: URL(string: "https://www.last.fm/user/\(username)")!)
 		}
-
-		Divider()
 
 		Button("Settings…") {
 			openSettings()
