@@ -47,6 +47,9 @@ struct PlayTracker: Sendable {
 	/// How far into the track a replay can be by the time Spotify reports it.
 	private static let replayPosition: TimeInterval = 5
 
+	/// Players turned off in Settings: their track can be current, but nothing of it goes to Last.fm.
+	var offPlayers: Set<Player> = []
+
 	private(set) var currentTrack: CurrentTrack?
 	private var play: Play?
 
@@ -59,10 +62,10 @@ struct PlayTracker: Sendable {
 		return resumedAt + dueAfter - play.played
 	}
 
-	/// Hears `report` at `now`; true when it starts a play.
+	/// Hears `report` at `now`; true when it starts a play of a player that's on.
 	mutating func hear(_ report: PlayerReport, at now: Date) -> Bool {
 		let previous = currentTrack
-		currentTrack = CurrentTrack.updated(previous, with: report)
+		currentTrack = CurrentTrack.updated(previous, with: report, offPlayers: offPlayers)
 
 		guard let currentTrack else {
 			play = nil
@@ -86,7 +89,7 @@ struct PlayTracker: Sendable {
 		if isOtherTrack || isReplay {
 			play = Play(track: currentTrack.track, duration: report.duration, startedAt: now, resumedAt: now)
 
-			return true
+			return !offPlayers.contains(currentTrack.player)
 		}
 
 		play?.resume(at: now)
@@ -94,7 +97,8 @@ struct PlayTracker: Sendable {
 		return false
 	}
 
-	/// The play's scrobble, the first time it's asked for once the play is due at `now`.
+	/// The play's scrobble, the first time it's asked for once the play is due at `now`. Nil if its player is off then,
+	/// which drops it.
 	mutating func scrobble(at now: Date) -> Scrobble? {
 		guard
 			let play, !play.isScrobbled, let dueAfter = play.dueAfter, let artist = play.track.artist,
@@ -104,6 +108,10 @@ struct PlayTracker: Sendable {
 		}
 
 		self.play?.isScrobbled = true
+
+		if let player = currentTrack?.player, offPlayers.contains(player) {
+			return nil
+		}
 
 		return Scrobble(artist: artist, title: play.track.title, startedAt: play.startedAt)
 	}

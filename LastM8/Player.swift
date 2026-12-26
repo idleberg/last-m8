@@ -60,8 +60,8 @@ struct CurrentTrack: Equatable, Sendable {
 	var isPlaying = true
 
 	/// The current track once `report` is heard. Another player only takes over when it starts a different track, or
-	/// when nothing is playing.
-	static func updated(_ current: Self?, with report: PlayerReport) -> Self? {
+	/// when nothing is playing. A player that's on wins over one in `offPlayers`, even on the same track.
+	static func updated(_ current: Self?, with report: PlayerReport, offPlayers: Set<Player> = []) -> Self? {
 		let isOwn = current?.player == report.player
 
 		switch report.state {
@@ -80,8 +80,13 @@ struct CurrentTrack: Equatable, Sendable {
 				return current
 			}
 
-			if let current, !isOwn, current.isPlaying, current.track == track {
-				return current
+			if let current, !isOwn, current.isPlaying {
+				let isOff = offPlayers.contains(report.player)
+				let keepsCurrent = isOff == offPlayers.contains(current.player) ? current.track == track : isOff
+
+				if keepsCurrent {
+					return current
+				}
 			}
 
 			return CurrentTrack(player: report.player, track: track)

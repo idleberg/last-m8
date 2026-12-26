@@ -137,4 +137,38 @@ struct PlayTrackerTests {
 		hear(.appleMusic, withoutDuration, at: 600)
 		#expect(scrobble(at: 900) == nil)
 	}
+
+	@Test mutating func offPlayersTrackIsCurrentButStartsNoPlayToAnnounce() {
+		tracker.offPlayers = [.appleMusic]
+
+		#expect(!hear(.appleMusic, Self.music("Playing"), at: 0))
+		#expect(tracker.currentTrack?.player == .appleMusic)
+	}
+
+	@Test mutating func playDueWhileItsPlayerIsOffIsDropped() {
+		hear(.appleMusic, Self.music("Playing"), at: 0)
+		tracker.offPlayers = [.appleMusic]
+
+		#expect(scrobble(at: 173) == nil)
+
+		tracker.offPlayers = []
+
+		#expect(scrobble(at: 200) == nil)
+	}
+
+	@Test mutating func playerTurnedBackOnBeforeThePlayIsDueStillScrobbles() {
+		hear(.appleMusic, Self.music("Playing"), at: 0)
+		tracker.offPlayers = [.appleMusic]
+		tracker.offPlayers = []
+
+		#expect(scrobble(at: 173) == Self.veridisQuo)
+	}
+
+	@Test mutating func playerThatIsOnStartsANewPlayWhenItTakesOverTheSameTrack() {
+		tracker.offPlayers = [.spotify]
+		hear(.spotify, CurrentTrackTests.spotify("Playing"), at: 0)
+
+		#expect(hear(.appleMusic, Self.music("Playing"), at: 100))
+		#expect(scrobble(at: 273)?.startedAt == Self.start + 100)
+	}
 }

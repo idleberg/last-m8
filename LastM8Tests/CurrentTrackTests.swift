@@ -22,13 +22,13 @@ struct CurrentTrackTests {
 		]
 	}
 
-	static func hear(_ notifications: [(Player, UserInfo)]) -> CurrentTrack? {
+	static func hear(_ notifications: [(Player, UserInfo)], off: Set<Player> = []) -> CurrentTrack? {
 		notifications.reduce(nil) { current, notification in
 			guard let report = PlayerReport(notification.0, userInfo: notification.1) else {
 				return current
 			}
 
-			return CurrentTrack.updated(current, with: report)
+			return CurrentTrack.updated(current, with: report, offPlayers: off)
 		}
 	}
 
@@ -59,5 +59,19 @@ struct CurrentTrackTests {
 		#expect(differentTrack?.track == Track(artist: "Air", title: "La femme d'argent"))
 		#expect(afterPause?.player == .spotify)
 		#expect(otherStops?.player == .appleMusic)
+	}
+
+	@Test func playerThatIsOnWinsOverOneThatIsOff() {
+		let musicPlaying = (Player.appleMusic, Self.music("Playing"))
+		let spotifyPlaying = (Player.spotify, Self.spotify("Playing", "Air", "La femme d'argent"))
+		let offAlone = Self.hear([spotifyPlaying], off: [.spotify])
+		let offAfterPlaying = Self.hear([musicPlaying, spotifyPlaying], off: [.spotify])
+		let offAfterPause = Self.hear([musicPlaying, (.appleMusic, Self.music("Paused")), spotifyPlaying], off: [.spotify])
+		let onSameTrack = Self.hear([(.spotify, Self.spotify("Playing")), musicPlaying], off: [.spotify])
+
+		#expect(offAlone?.player == .spotify)
+		#expect(offAfterPlaying?.player == .appleMusic)
+		#expect(offAfterPause?.player == .spotify)
+		#expect(onSameTrack?.player == .appleMusic)
 	}
 }

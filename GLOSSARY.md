@@ -7,11 +7,11 @@ A macOS menu bar app that scrobbles what Apple Music and Spotify play to Last.fm
 ### Listening
 
 **Player**:
-A music app Last M8 listens to: Apple Music or Spotify. Each posts a notification when its track or play state changes. Either can be turned off in Settings; Last M8 then ignores it as if it weren't running.
+A music app Last M8 listens to: Apple Music or Spotify. Each posts a notification when its track or play state changes. Either can be turned off in Settings, which only stops scrobbling it: its track can still be the current track, and Love and Tag… work on it, but neither now playing nor scrobbles are sent for it.
 _Avoid_: Source, app, client
 
 **Current track**:
-The track of the player that most recently reported starting one. Shown at the top of the menu, and what Love and Tag… act on. Another player only takes over when it starts a different track, or when nothing is playing.
+The track of the player that most recently reported starting one. Shown at the top of the menu, and what Love and Tag… act on. Another player only takes over when it starts a different track, or when nothing is playing. A player that's on wins over one that's off: it takes over on starting any track, and an off player's track is only current when no player that's on is playing.
 _Avoid_: Now playing (that's the Last.fm call), active track, song
 
 **Play**:

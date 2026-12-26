@@ -25,9 +25,8 @@ final class AppModel: NSObject {
 	/// Pause: while true, neither now playing nor scrobbles go to Last.fm.
 	private(set) var isPaused = UserDefaults.standard.bool(forKey: "isPaused")
 
-	/// Players turned off in Settings: ignored as if they weren't running.
-	private(set) var offPlayers = Set(
-		(UserDefaults.standard.stringArray(forKey: "offPlayers") ?? []).compactMap(Player.init(rawValue:)))
+	/// Players turned off in Settings: shown in the menu, but not scrobbled.
+	var offPlayers: Set<Player> { tracker.offPlayers }
 
 	private var queue = Queue()
 
@@ -43,6 +42,9 @@ final class AppModel: NSObject {
 
 	override init() {
 		super.init()
+
+		tracker.offPlayers = Set(
+			(UserDefaults.standard.stringArray(forKey: "offPlayers") ?? []).compactMap(Player.init(rawValue:)))
 
 		if let session = Keychain.session() {
 			connection = .connected(username: session.username)
@@ -165,19 +167,18 @@ final class AppModel: NSObject {
 		flush()
 	}
 
-	/// Turns a player on or off; turning off the player of the current track clears it, as when that player quits.
+	/// Turns scrobbling a player on or off.
 	func turn(_ player: Player, on: Bool) {
+		// A play due just now still counts as before the change.
+		sendDueScrobble()
+
 		if on {
-			offPlayers.remove(player)
+			tracker.offPlayers.remove(player)
 		} else {
-			offPlayers.insert(player)
+			tracker.offPlayers.insert(player)
 		}
 
 		UserDefaults.standard.set(offPlayers.map(\.rawValue), forKey: "offPlayers")
-
-		if !on, currentTrack?.player == player {
-			hear(PlayerReport(player: player, state: .stopped, track: nil))
-		}
 	}
 
 	/// Puts a failure on the status line.
@@ -195,7 +196,6 @@ final class AppModel: NSObject {
 	@objc private func playerChanged(_ notification: Notification) {
 		guard
 			let player = Player.allCases.first(where: { $0.notification == notification.name }),
-			!offPlayers.contains(player),
 			let playerReport = PlayerReport(player, userInfo: notification.userInfo)
 		else {
 			return
@@ -207,9 +207,7 @@ final class AppModel: NSObject {
 	/// Hears what a player reports: sends now playing when it starts a play, and waits for the play to become due.
 	private func hear(_ report: PlayerReport) {
 		// A play due just now still counts, before this report replaces it.
-		if let scrobble = tracker.scrobble(at: .now) {
-			send(scrobble)
-		}
+		sendDueScrobble()
 
 		let previousTrack = currentTrack?.track
 
@@ -231,10 +229,14 @@ final class AppModel: NSObject {
 			// A second late, so rounding never wakes it just before the play is due.
 			try? await Task.sleep(for: .seconds(max(0, dueDate.timeIntervalSinceNow + 1)))
 
-			guard !Task.isCancelled, let scrobble = tracker.scrobble(at: .now) else {
-				return
+			if !Task.isCancelled {
+				sendDueScrobble()
 			}
+		}
+	}
 
+	private func sendDueScrobble() {
+		if let scrobble = tracker.scrobble(at: .now) {
 			send(scrobble)
 		}
 	}
