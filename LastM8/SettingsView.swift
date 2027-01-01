@@ -26,12 +26,12 @@ struct SettingsView: View {
 			section("Players") {
 				Toggle(isOn: isOn(.appleMusic)) {
 					Text("Apple Music")
-					Text("Scrobble songs played in Music.")
+					Text("Scrobble songs played in Apple Music.")
 				}
 
 				Toggle(isOn: isOn(.spotify)) {
 					Text("Spotify")
-					Text("Scrobble songs played Spotify.")
+					Text("Scrobble songs played in Spotify.")
 				}
 			}
 
