@@ -5,6 +5,13 @@ enum Player: String, CaseIterable, Sendable {
 	case appleMusic = "com.apple.Music"
 	case spotify = "com.spotify.client"
 
+	var name: String {
+		switch self {
+		case .appleMusic: "Apple Music"
+		case .spotify: "Spotify"
+		}
+	}
+
 	/// The distributed notification it posts on every track or play state change (ADR 0001).
 	var notification: Notification.Name {
 		switch self {

@@ -11,7 +11,7 @@ A music app Last M8 listens to: Apple Music or Spotify. Each posts a notificatio
 _Avoid_: Source, app, client
 
 **Current track**:
-The track of the player that most recently reported starting one. Shown at the top of the menu, and what Love and Tag… act on. Another player only takes over when it starts a different track, or when nothing is playing. A player that's on wins over one that's off: it takes over on starting any track, and an off player's track is only current when no player that's on is playing.
+The track of the player that most recently reported starting one. Shown at the top of the menu with its player's icon and whether it's playing or paused, and what Love and Tag… act on. Clicking it there opens its player. Another player only takes over when it starts a different track, or when nothing is playing. A player that's on wins over one that's off: it takes over on starting any track, and an off player's track is only current when no player that's on is playing.
 _Avoid_: Now playing (that's the Last.fm call), active track, song
 
 **Play**:

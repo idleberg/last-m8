@@ -50,12 +50,25 @@ private struct MenuContent: View {
 
 	var body: some View {
 		if let current = model.currentTrack {
-			let track = current.track
+			let title = [current.track.artist, current.track.title].compactMap { $0 }.joined(separator: " – ")
 
-			// Menus drop SwiftUI images, so the symbol is text; U+FE0E keeps it from drawing as an emoji.
-			Text(
-				(current.isPlaying ? "▶\u{FE0E} " : "⏸\u{FE0E} ")
-					+ [track.artist, track.title].compactMap { $0 }.joined(separator: " – "))
+			// Since macOS 27, menus hide an item's picture unless it's in a Label that asks for title and icon.
+			Button {
+				if let url = current.player.applicationURL {
+					NSWorkspace.shared.open(url)
+				}
+			} label: {
+				Label {
+					Text(title.shortened(to: 50))
+				} icon: {
+					if let icon = current.player.icon {
+						Image(nsImage: icon)
+					}
+				}
+
+				Text("\(current.isPlaying ? "Playing" : "Paused") in \(current.player.name)")
+			}
+			.labelStyle(.titleAndIcon)
 		} else {
 			QuietText()
 		}
@@ -119,6 +132,21 @@ private struct MenuContent: View {
 
 		return !artist.isEmpty
 	}
+}
+
+extension String {
+	/// At most `length` characters, ending in an ellipsis if there were more; menus grow as wide as their longest item.
+	func shortened(to length: Int) -> String {
+		count <= length ? self : prefix(length - 1).trimmingCharacters(in: .whitespaces) + "…"
+	}
+}
+
+extension Player {
+	/// Where the player is installed.
+	fileprivate var applicationURL: URL? { NSWorkspace.shared.urlForApplication(withBundleIdentifier: rawValue) }
+
+	/// The player's own icon, 32 points wide as `NSWorkspace` returns it.
+	fileprivate var icon: NSImage? { applicationURL.map { NSWorkspace.shared.icon(forFile: $0.path) } }
 }
 
 /// Shown while nothing plays; a new one each time, since leaving and coming back resets its state.

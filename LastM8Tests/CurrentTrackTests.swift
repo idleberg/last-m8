@@ -39,6 +39,12 @@ struct CurrentTrackTests {
 		#expect(current?.track == Track(artist: "Daft Punk", title: "Veridis Quo"))
 	}
 
+	@Test func longTitlesEndInAnEllipsis() {
+		#expect("Veridis Quo".shortened(to: 11) == "Veridis Quo")
+		#expect("Veridis Quo".shortened(to: 10) == "Veridis Q…")
+		#expect("Veridis Quo".shortened(to: 9) == "Veridis…")
+	}
+
 	@Test func pausingKeepsTrackAndStoppingClearsIt() {
 		let paused = Self.hear([(.spotify, Self.spotify("Playing")), (.spotify, Self.spotify("Paused"))])
 		let stopped = Self.hear([(.spotify, Self.spotify("Playing")), (.spotify, Self.spotify("Stopped"))])
